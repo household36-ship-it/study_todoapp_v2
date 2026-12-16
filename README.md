@@ -4,6 +4,8 @@
 월~일 주간 보기로 할 일과 매일 하는 반복 일정을 한 화면에서 관리합니다.
 처음에는 내 컴퓨터의 SQLite에 저장하고, 이어서 클라우드 DB인 Supabase로 저장 위치를 바꿨습니다.
 
+**배포 주소: https://study-todoapp-v2.onrender.com** (Render 무료 웹 서비스 + Supabase)
+
 - 기획: [PRD.md](PRD.md)
 - DB 구조: [DB_SCHEMA.md](DB_SCHEMA.md)
 
@@ -34,10 +36,11 @@
 
 - 화면은 백엔드 API(`/api/...`)에만 요청하고, DB에는 직접 접근하지 않습니다.
 - 저장 위치는 `.env`의 `STORAGE` 값(`sqlite` / `supabase`)으로 고릅니다.
+- 배포할 때도 서버 하나(Render 웹 서비스 1개)가 화면 파일과 API를 함께 보냅니다.
 
 ## 실행 방법
 
-이 앱은 인터넷에 배포하지 않았습니다. 저장소를 내려받아 **자기 컴퓨터에서** 실행합니다.
+배포된 앱은 위 주소에서 바로 쓸 수 있습니다. 아래는 저장소를 내려받아 **자기 컴퓨터에서** 실행하는 방법입니다. 인터넷에 직접 배포하려면 [배포 (Render)](#배포-render)를 보세요.
 
 ### 준비물
 
@@ -47,8 +50,8 @@
 ### 1. 내려받기
 
 ```
-git clone https://github.com/household36-ship-it/study_todoapp.git
-cd study_todoapp
+git clone https://github.com/household36-ship-it/study_todoapp_v2.git
+cd study_todoapp_v2
 ```
 
 ### 2. 패키지 설치
@@ -111,6 +114,50 @@ node scripts/rls-check.mjs
 
 A·B 이메일과 비밀번호를 물어본 뒤, B가 A의 할 일을 조회·수정·삭제할 수 없는지 앱 API와 DB 양쪽에서 시험합니다.
 
+## 배포 (Render)
+
+Render의 무료 웹 서비스(Web Service) **1개**에 화면과 백엔드를 함께 올립니다. 데이터는 Supabase에 저장합니다.
+
+> 무료 서비스는 디스크가 재시작 때 지워지므로 SQLite(`todo.db`)는 쓸 수 없습니다. 배포할 때는 반드시 `STORAGE=supabase`로 실행합니다.
+
+### 1. Render 서비스 만들기
+
+[render.com](https://render.com)에서 **New → Web Service**를 고르고 이 GitHub 저장소를 연결한 뒤 아래처럼 입력합니다.
+
+| 항목 | 값 |
+|---|---|
+| Language | Node |
+| Branch | `main` |
+| Build Command | `npm ci` |
+| Start Command | `npm start` |
+| Instance Type | Free |
+
+### 2. 환경변수 (Environment Variables)
+
+| 이름 | 값 |
+|---|---|
+| `STORAGE` | `supabase` |
+| `SUPABASE_URL` | 자기 `.env`의 값 |
+| `SUPABASE_PUBLISHABLE_KEY` | 자기 `.env`의 값 (publishable 키만) |
+| `TZ` | `Asia/Seoul` — 없으면 서버가 UTC 기준으로 "오늘"을 판단해 반복 일정 체크가 9시간 어긋납니다 |
+
+- `PORT`는 Render가 정해 주므로 넣지 않습니다. 서버는 `PORT` 환경변수의 포트와 `0.0.0.0` 주소에서 요청을 받습니다.
+- Node 버전은 `package.json`의 `engines`(22.13 이상)를 보고 Render가 고릅니다.
+
+### 3. Supabase에 배포 주소 알려 주기
+
+배포가 끝나면 Supabase 대시보드 **Authentication → URL Configuration**에서
+
+- **Site URL**: 배포 주소(예: `https://study-todoapp-v2.onrender.com`)로 바꿉니다. 회원가입 확인 메일의 링크가 이 주소로 갑니다.
+- **Redirect URLs**(선택): `https://<배포 주소>/**`와 로컬 개발용 `http://localhost:3000/**`를 추가합니다.
+
+### 4. 다시 배포하기
+
+코드를 고쳐 `main`에 push하면 Render가 자동으로 다시 배포합니다.
+
+- 무료 서비스는 한동안 접속이 없으면 잠듭니다. 잠든 뒤 첫 접속은 50초 이상 걸릴 수 있습니다.
+- 배포 환경(HTTPS)에서는 로그인 쿠키에 `Secure`가 붙고, `http://localhost`에서는 붙지 않습니다.
+
 ## 보안에서 지킨 것
 
 | 조건 | 구현 |
@@ -120,6 +167,7 @@ A·B 이메일과 비밀번호를 물어본 뒤, B가 A의 할 일을 조회·�
 | 접속 키는 코드 밖에 | 키는 `.env`(Git 제외)에 두고 백엔드에서만 사용 |
 | secret 키 사용 금지 | RLS를 건너뛰는 secret(service_role) 키를 넣으면 서버가 시작하지 않음 |
 | 인증은 검증된 도구로 | 가입·로그인·토큰 갱신은 Supabase Auth, 토큰은 httpOnly 쿠키에 보관 |
+| HTTPS에서 쿠키 보호 | 배포 환경에서는 로그인 쿠키에 `Secure`를 붙여 HTTPS로만 전송 |
 | 자기 데이터만 접근 | 세 표 모두 RLS 정책 `user_id = auth.uid()` |
 
 ## 확인 기록
@@ -155,6 +203,13 @@ B로 로그인하면 A의 할 일이 보이지 않음을 화면에서 확인
 ```
 ![ps 실행](screenshots/rls-check.png)
 
+### 배포 (Render)
+https://study-todoapp-v2.onrender.com 에서 확인 (2026-12-16)
+
+- 화면·CSS 200, `/api/auth/me` 200(Supabase 모드), 로그인 없이 `/api/todos` → 401
+- 로그인 쿠키에 `HttpOnly; Secure; SameSite=Lax`가 붙음
+- 로그인 후 할 일·반복 일정이 정상 동작
+
 ## 사용한 도구 (모두 무료)
 
-Node.js(내장 SQLite) · Express · Supabase(Postgres, Auth, RLS) · Supabase Free 요금제
+Node.js(내장 SQLite) · Express · Supabase(Postgres, Auth, RLS) · Supabase Free 요금제 · Render Free 웹 서비스
